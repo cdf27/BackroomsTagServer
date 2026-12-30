@@ -3,6 +3,7 @@ package main
 type room struct {
 	ps    map[string]*P
 	voice []chunk
+	got   int
 }
 
 var (

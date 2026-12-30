@@ -53,6 +53,20 @@ func play(now time.Time) {
 			}
 		}
 	}
+	for id, p := range ps {
+		for i, s := range gifts {
+			if id != "bot" && !p.M && !p.Q && p.G == "" && math.Hypot(p.X-s[0], p.Z-s[1]) < 1.3 {
+				cur.got |= 1 << i
+			}
+		}
+	}
+	if cur.got == 255 { // все подарки собраны: новый раунд
+		cur.got = 0
+		for _, p := range ps {
+			p.U, p.G = 0, ""
+		}
+		pick()
+	}
 	if monsters+monkeys < 2 {
 		return
 	}
@@ -66,13 +80,15 @@ func play(now time.Time) {
 		}
 		for _, b := range ps {
 			if !b.M && !b.Q && b.G == "" && b.U&4 == 0 && !now.Before(b.shield) && dist(a, b) < 1.5 && clear(a, b) {
-				b.G, b.holdEnd = a.ID, now.Add(2*time.Second)
+				b.G, b.holdEnd, b.fight = a.ID, now.Add(4*time.Second), 0
 				a.safe = now.Add(3 * time.Second)
 				break
 			}
 		}
 	}
 }
+
+var gifts = [8][2]float64{{-24.5, -24.5}, {24.5, -24.5}, {-24.5, 24.5}, {24.5, 24.5}, {-3.5, -17.5}, {17.5, 3.5}, {-17.5, 3.5}, {3.5, 17.5}}
 
 func tear(b *P, bit int, now time.Time) {
 	if bit == 4 {
@@ -103,6 +119,18 @@ func act(a *P, c string, now time.Time) {
 		}
 		return
 	}
+	if c == "k" && a.G != "" && !a.M {
+		a.fight++
+		if a.fight >= 5 {
+			h := ps[a.G]
+			release(a, now)
+			if h != nil {
+				h.safe = now.Add(4 * time.Second)
+			}
+			a.fight = 0
+		}
+		return
+	}
 	if !a.M || a.Q || c == "" {
 		return
 	}
@@ -115,7 +143,7 @@ func act(a *P, c string, now time.Time) {
 	if v == nil {
 		for _, b := range ps {
 			if c == "a" && !b.M && !b.Q && b.G == "" && b.U&4 == 0 && !now.Before(b.shield) && dist(a, b) < 2.5 && clear(a, b) {
-				b.G, b.holdEnd = a.ID, now.Add(24*time.Hour)
+				b.G, b.holdEnd, b.fight = a.ID, now.Add(24*time.Hour), 0
 				return
 			}
 		}

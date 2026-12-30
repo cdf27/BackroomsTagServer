@@ -41,6 +41,7 @@ type P struct {
 	G       string `json:"g"`
 	lost    [2]time.Time
 	holdEnd time.Time
+	fight   int `json:"-"`
 	halfEnd time.Time
 	seen time.Time
 	safe time.Time
@@ -171,15 +172,20 @@ func syncH(w http.ResponseWriter, r *http.Request) {
 			out = append(out, c)
 		}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"p": list, "v": out, "s": seq})
+	json.NewEncoder(w).Encode(map[string]any{"p": list, "v": out, "gf": cur.got, "f": p.fight, "s": seq})
 }
 
 func main() {
-	if self, e := os.Executable(); e == nil && runtime.GOOS == "windows" {
-		if b, e := os.ReadFile(filepath.Join(filepath.Dir(self), "server.txt")); e == nil && strings.HasPrefix(strings.TrimSpace(string(b)), "http") {
-			window(strings.TrimSpace(string(b)))
-			return
+	// .exe открывает постоянный сервер, server.txt рядом может заменить адрес
+	if runtime.GOOS == "windows" {
+		url := "https://backroomstagserver.onrender.com"
+		if self, e := os.Executable(); e == nil {
+			if t, e := os.ReadFile(filepath.Join(filepath.Dir(self), "server.txt")); e == nil && strings.HasPrefix(strings.TrimSpace(string(t)), "http") {
+				url = strings.TrimSpace(string(t))
+			}
 		}
+		window(url)
+		return
 	}
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -214,7 +220,7 @@ func main() {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	url := fmt.Sprintf("http://localhost:%d", port)
-	fmt.Println("Backrooms Tag запущен. Не закрывай это окно!\nТы:", url)
+	fmt.Println("Monkey Ape запущен. Не закрывай это окно!\nТы:", url)
 	addrs, _ := net.InterfaceAddrs()
 	for _, a := range addrs {
 		if n, ok := a.(*net.IPNet); ok && !n.IP.IsLoopback() && n.IP.To4() != nil && !n.IP.IsLinkLocalUnicast() {
