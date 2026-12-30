@@ -1,0 +1,134 @@
+package main
+
+import (
+	"math"
+	"math/rand"
+	"time"
+)
+
+
+// U: биты оторванных рук, G: id монстра, который держит игрока
+func play(now time.Time) {
+	monsters, monkeys := 0, 0
+	for _, p := range ps {
+		if p.Q {
+			p.G = ""
+			continue
+		}
+		if p.U&4 != 0 && now.After(p.halfEnd) {
+			p.U, p.shield = 3, now.Add(3*time.Second)
+		}
+		if p.M {
+			monsters++
+		} else {
+			monkeys++
+		}
+	}
+	for _, b := range ps {
+		if b.G == "" {
+			continue
+		}
+		a := ps[b.G]
+		if a == nil || !a.M || a.Q || b.M {
+			b.G = ""
+			continue
+		}
+		if b.ID == "bot" {
+			b.X, b.Y, b.Z = a.X+math.Sin(a.R)*.9, a.Y+.6, a.Z+math.Cos(a.R)*.9
+		}
+		if now.After(b.holdEnd) {
+			if b.G == "bot" { // бот решает сам
+				if b.U&3 == 3 {
+					tear(b, 4, now)
+				} else {
+					i := rand.Intn(2)
+					if b.U&(1<<i) != 0 {
+						i = 1 - i
+					}
+					tear(b, 1<<i, now)
+				}
+			}
+			if b.G != "" {
+				release(b, now)
+			}
+		}
+	}
+	if monsters+monkeys < 2 {
+		return
+	}
+	if monsters == 0 {
+		pick()
+		return
+	}
+	for _, a := range ps {
+		if a.ID != "bot" || !a.M || a.Q || now.Before(a.safe) {
+			continue
+		}
+		for _, b := range ps {
+			if !b.M && !b.Q && b.G == "" && b.U&4 == 0 && !now.Before(b.shield) && dist(a, b) < 1.5 && clear(a, b) {
+				b.G, b.holdEnd = a.ID, now.Add(2*time.Second)
+				a.safe = now.Add(3 * time.Second)
+				break
+			}
+		}
+	}
+}
+
+func tear(b *P, bit int, now time.Time) {
+	if bit == 4 {
+		b.U, b.halfEnd = 7, now.Add(5*time.Second)
+		release(b, now)
+		return
+	}
+	i := bit - 1
+	b.U |= bit
+	b.lost[i] = now.Add(15 * time.Second)
+}
+
+func release(b *P, now time.Time) {
+	if a := ps[b.G]; a != nil {
+		a.safe = now.Add(2 * time.Second)
+		if b.ID == "bot" {
+			b.X, b.Y, b.Z = a.X, a.Y, a.Z
+		}
+	}
+	b.G, b.shield = "", now.Add(3*time.Second)
+}
+
+// команды монстра-игрока: a взять, o/p лапы, t пополам, g отпустить
+func act(a *P, c string, now time.Time) {
+	if c == "r" { // заново: всем вернуть лапы
+		for _, p := range ps {
+			p.U, p.G, p.shield = 0, "", now.Add(3*time.Second)
+		}
+		return
+	}
+	if !a.M || a.Q || c == "" {
+		return
+	}
+	var v *P
+	for _, b := range ps {
+		if b.G == a.ID {
+			v = b
+		}
+	}
+	if v == nil {
+		for _, b := range ps {
+			if c == "a" && !b.M && !b.Q && b.G == "" && b.U&4 == 0 && !now.Before(b.shield) && dist(a, b) < 2.5 && clear(a, b) {
+				b.G, b.holdEnd = a.ID, now.Add(24*time.Hour)
+				return
+			}
+		}
+		return
+	}
+	switch c {
+	case "o":
+		tear(v, 1, now)
+	case "p":
+		tear(v, 2, now)
+	case "t":
+		tear(v, 4, now)
+	case "g":
+		release(v, now)
+	}
+}
