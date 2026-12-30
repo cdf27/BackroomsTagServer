@@ -22,9 +22,6 @@ button{background:#ffc43d;color:#12352e;font-weight:bold;cursor:pointer}
 <label><input type="checkbox" id="want"> Хочу начинать монстром</label>
 <input type="text" id="room" placeholder="Комната (пусто: общая)"><input type="text" id="pass" placeholder="Пароль комнаты">
 <button id="play">Играть</button>
-<div><input type="text" id="rname" maxlength="24" placeholder="Название комнаты" style="width:190px"> <input type="text" id="rpass" maxlength="24" placeholder="Пароль" style="width:130px"></div>
-<div><button id="rmake" style="width:167px">Создать комнату</button> <button id="rjoin" style="width:167px">Войти в комнату</button></div>
-<div id="link"></div>
 <div id="micinfo" style="position:fixed;right:6vw;bottom:5vh;width:360px;text-align:center"></div><canvas id="preview" width="360" height="440" style="position:fixed;right:6vw;top:50%;margin-top:-220px"></canvas>
 <div><b>V</b>: микрофон вкл/выкл. <b>W</b>: бег, 5 секунд, потом передышка. Ног нет, бегай руками: ЛКМ и ПКМ по очереди толкают.<br>У стены зажми кнопку мыши и жми W (вверх) или S (вниз). <b>E</b>: вытолкнуть из стены. <b>F</b>: полный экран. Esc: меню.</div></div>
 <script src="/three.js"></script>
@@ -230,11 +227,8 @@ function look(){skin=parseInt($('color').value.slice(1),16);acc=[...$('acc').que
  if(doll)ps.remove(doll);doll=ape(skin,false,'',acc);ps.add(doll);doll.userData.arms.forEach(a=>setLimb(a.l,V(a.s*.5,1.1,0),a.h.position.copy(a.p)))}
 try{const[c,a,n]=JSON.parse(localStorage.look);$('color').value=c;$('name').value=n;$('acc').querySelectorAll('input').forEach(i=>i.checked=a&i.value)}catch(e){}
 $('color').oninput=$('acc').onchange=$('name').onchange=look;look();
-async function enter(host){$('link').textContent='Подключаюсь…';
- try{const r=await fetch('/room',{method:'POST',body:JSON.stringify({r:$('rname').value,p:$('rpass').value,host})}),t=await r.text();
-  if(r.ok&&!host){sessionStorage.room=t;location.reload()}else $('link').textContent=t}catch(e){$('link').textContent='Игра не отвечает, перезапусти её'}}
-$('rmake').onclick=()=>enter(true);$('rjoin').onclick=()=>enter(false);
-if(location.hostname=='localhost')setInterval(async()=>{try{const t=await(await fetch('/link')).text();if(t)$('link').textContent=t}catch(e){}},2000);
+let mx=0,my=0;addEventListener('mousemove',e=>{if(!document.pointerLockElement){mx=(e.clientX/innerWidth-.5)*2-.45;my=(e.clientY/innerHeight-.5)*2}});
+startMic();addEventListener('pointerdown',()=>ac&&ac.resume());addEventListener('keydown',()=>ac&&ac.resume());
 let last=performance.now();
 ren.setAnimationLoop(t=>{const dt=Math.max(0,Math.min(.04,(t-last)/1000));last=t;
  if(playing)step(dt);else yaw+=dt*.15;
